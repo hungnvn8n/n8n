@@ -57,6 +57,7 @@ const {
 				@update="onUpdate"
 			>
 				<SSOLogin v-if="withSso" />
+				<slot />
 			</n8n-form-box>
 		</div>
 	</div>

@@ -196,7 +196,14 @@ const cacheCredentials = (form: EmailOrLdapLoginIdAndPassword) => {
 			:with-sso="true"
 			data-test-id="signin-form"
 			@submit="onEmailPasswordSubmitted"
-		/>
+		>
+			<div :style="{ textAlign: 'center', marginTop: 'var(--spacing-s)' }">
+				<n8n-text size="small">{{ locale.baseText('auth.signin.noAccount') }}</n8n-text>
+				<n8n-link :to="{ name: VIEWS.REGISTER }" size="small">
+					{{ locale.baseText('auth.signin.createAccount') }}
+				</n8n-link>
+			</div>
+		</AuthView>
 		<MfaView
 			v-if="showMfaView"
 			:report-error="reportError"

@@ -69,6 +69,18 @@ export async function signup(
 	);
 }
 
+export async function register(
+	context: IRestApiContext,
+	params: { email: string; firstName: string; lastName: string; password: string },
+): Promise<CurrentUserResponse> {
+	return await makeRestApiRequest(
+		context,
+		'POST',
+		'/register',
+		params as unknown as IDataObject,
+	);
+}
+
 export async function sendForgotPasswordEmail(
 	context: IRestApiContext,
 	params: { email: string },
