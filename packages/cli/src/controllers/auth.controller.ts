@@ -1,10 +1,11 @@
-import { LoginRequestDto, ResolveSignupTokenQueryDto } from '@n8n/api-types';
+import { LoginRequestDto, RegisterRequestDto, ResolveSignupTokenQueryDto } from '@n8n/api-types';
 import { isEmail } from 'class-validator';
 import { Response } from 'express';
 import { Logger } from 'n8n-core';
 
 import { handleEmailLogin, handleLdapLogin } from '@/auth';
 import { AuthService } from '@/auth/auth.service';
+import config from '@/config';
 import { RESPONSE_ERROR_MESSAGES } from '@/constants';
 import type { User } from '@/databases/entities/user';
 import { UserRepository } from '@/databases/repositories/user.repository';
@@ -18,6 +19,7 @@ import { License } from '@/license';
 import { MfaService } from '@/mfa/mfa.service';
 import { PostHogClient } from '@/posthog';
 import { AuthenticatedRequest, AuthlessRequest } from '@/requests';
+import { PasswordUtility } from '@/services/password.utility';
 import { UserService } from '@/services/user.service';
 import {
 	getCurrentAuthenticationMethod,
@@ -35,6 +37,7 @@ export class AuthController {
 		private readonly license: License,
 		private readonly userRepository: UserRepository,
 		private readonly eventService: EventService,
+		private readonly passwordUtility: PasswordUtility,
 		private readonly postHog?: PostHogClient,
 	) {}
 
@@ -174,6 +177,49 @@ export class AuthController {
 
 		const { firstName, lastName } = inviter;
 		return { inviter: { firstName, lastName } };
+	}
+
+	/** Register a new user account */
+	@Post('/register', { skipAuth: true, rateLimit: true })
+	async register(
+		req: AuthlessRequest,
+		res: Response,
+		@Body payload: RegisterRequestDto,
+	): Promise<PublicUser> {
+		const { email, firstName, lastName, password } = payload;
+
+		if (!config.getEnv('userManagement.isInstanceOwnerSetUp')) {
+			throw new BadRequestError('Instance owner must be set up before registering new users');
+		}
+
+		if (isSamlCurrentAuthenticationMethod()) {
+			throw new ForbiddenError('SAML is enabled, please register via your identity provider');
+		}
+
+		const existingUser = await this.userRepository.findOne({ where: { email } });
+		if (existingUser) {
+			throw new BadRequestError('An account with this email already exists');
+		}
+
+		const hashedPassword = await this.passwordUtility.hash(password);
+
+		const { user } = await this.userRepository.createUserWithProject({
+			email,
+			firstName,
+			lastName,
+			password: hashedPassword,
+			role: 'global:member',
+		});
+
+		this.authService.issueCookie(res, user, req.browserId);
+
+		this.eventService.emit('user-signed-up', {
+			user,
+			userType: 'email',
+			wasDisabledLdapUser: false,
+		});
+
+		return await this.userService.toPublic(user, { posthog: this.postHog, withScopes: true });
 	}
 
 	/** Log out a user */

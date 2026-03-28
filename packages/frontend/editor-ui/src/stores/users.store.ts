@@ -215,6 +215,18 @@ export const useUsersStore = defineStore(STORES.USERS, () => {
 		}
 	};
 
+	const registerUser = async (params: {
+		email: string;
+		firstName: string;
+		lastName: string;
+		password: string;
+	}) => {
+		const user = await usersApi.register(rootStore.restApiContext, params);
+		if (user) {
+			setCurrentUser(user);
+		}
+	};
+
 	const validateSignupToken = async (params: { inviteeId: string; inviterId: string }) => {
 		return await usersApi.validateSignupToken(rootStore.restApiContext, params);
 	};
@@ -395,6 +407,7 @@ export const useUsersStore = defineStore(STORES.USERS, () => {
 		loginWithCreds,
 		logout,
 		createOwner,
+		registerUser,
 		validateSignupToken,
 		acceptInvitation,
 		sendForgotPasswordEmail,
